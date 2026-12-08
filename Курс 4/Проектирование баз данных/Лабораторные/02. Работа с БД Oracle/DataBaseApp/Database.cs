@@ -1,8 +1,7 @@
+using Oracle.ManagedDataAccess.Client;
 using System;
 using System.Collections.Generic;
 using System.Data;
-using System.Data.OleDb;
-using System.Linq;
 using System.Text;
 using System.Windows.Forms;
 
@@ -10,19 +9,21 @@ namespace DataBaseApp
 {
     internal class Database
     {
-        private OleDbConnection dbConnection = null;
+        private OracleConnection dbConnection = null;
+        private RemoteConnection connectionData;
 
         /// <summary>
         /// Конструктор, открывающий новое подключение к базе данных
         /// </summary>
-        /// <param name="dataBaseFile">Имя файла базы данных</param>
-        public Database(string dataBaseFile)
+        /// <param name="connectionData">Параметры подключения</param>
+        public Database(RemoteConnection connectionData)
         {
+            this.connectionData = connectionData;
             if (dbConnection == null || dbConnection?.State == ConnectionState.Closed)
             {
                 // Установка соединения
-                string connection = "Provider=OraOLEDB.Oracle;Data Source=127.0.0.1;User ID=system; Password=root;";
-                dbConnection = new OleDbConnection(connection);
+                string connection = $"User Id={connectionData.userId.ToUpper()};Password={connectionData.password};Data source={connectionData.address};";
+                dbConnection = new OracleConnection(connection);
                 dbConnection.Open();
             }
         }
@@ -46,8 +47,8 @@ namespace DataBaseApp
         public DataTable GetSchema(string tableName)
         {
             DataTable dataTable = new DataTable();
-            string query = "SELECT * FROM " + tableName;
-            OleDbDataAdapter adapter = new OleDbDataAdapter(query, dbConnection);
+            string query = $"SELECT * FROM \"{tableName}\";";
+            OracleDataAdapter adapter = new OracleDataAdapter(query, dbConnection);
             adapter.FillSchema(dataTable, SchemaType.Source);
             return dataTable;
         }
@@ -58,11 +59,28 @@ namespace DataBaseApp
         /// <returns>Список таблиц</returns>
         public DataTable GetTableList()
         {
-            // Исключение внутренних таблиц
-            string[] restrictions = new string[4];
-            restrictions[3] = "Table";
+            DataTable schemaTable = new DataTable("Tables");
 
-            return dbConnection.GetSchema("Tables", restrictions);
+            using (var cmd = dbConnection.CreateCommand())
+            {
+                // Исключаем только системные/служебные таблицы APEX (APEX$_... и WWV_...)
+                cmd.CommandText = @"
+                    SELECT 
+                        NULL AS TABLE_CATALOG,
+                        USER AS OWNER, 
+                        TABLE_NAME
+                    FROM USER_TABLES 
+                    WHERE TABLE_NAME NOT LIKE 'APEX$_%' 
+                      AND TABLE_NAME NOT LIKE 'WWV_%'
+                    ORDER BY TABLE_NAME";
+
+                using (var reader = cmd.ExecuteReader())
+                {
+                    schemaTable.Load(reader);
+                }
+            }
+
+            return schemaTable;
         }
 
         /// <summary>
@@ -70,10 +88,27 @@ namespace DataBaseApp
         /// </summary>
         /// <param name="query">SQL-запрос</param>
         /// <returns>Курсор чтения</returns>
-        public OleDbDataReader GetOleDbReader(string query)
+        public OracleDataReader GetReader(string query)
         {
-            OleDbCommand dbCommand = new OleDbCommand(query, dbConnection);
+            OracleCommand dbCommand = new OracleCommand(query, dbConnection);
             return dbCommand.ExecuteReader();
+        }
+
+        /// <summary>
+        /// Метод, возвращающий курсор чтения в базе данных
+        /// </summary>
+        /// <param name="query">SQL-запрос</param>
+        /// <returns>Курсор чтения</returns>
+        public OracleDataReader GetFullTableReader(string tableName)
+        {
+            OracleDataReader dbDataReader = null;
+            try
+            {
+                string query = $"SELECT * FROM \"{tableName}\"";
+                dbDataReader = GetReader(query);
+            }
+            catch (Exception) { }
+            return dbDataReader;
         }
 
         /// <summary>
@@ -98,10 +133,10 @@ namespace DataBaseApp
             DataTable schema = GetSchema(tableName);
 
             // Формирование запроса
-            StringBuilder query = new StringBuilder($"INSERT INTO {tableName} (");
+            StringBuilder query = new StringBuilder($"INSERT INTO \"{tableName}\" (");
             for (int i = 0; i < schema.Columns.Count; i++)
             {
-                query.Append($"{schema.Columns[i].ColumnName}");
+                query.Append($"\"{schema.Columns[i].ColumnName}\"");
                 if (i < schema.Columns.Count - 1) query.Append(",");
             }
             query.Append(") VALUES (");
@@ -112,13 +147,16 @@ namespace DataBaseApp
             }
             query.Append(");");
 
-            OleDbCommand dbCommand = new OleDbCommand(query.ToString(), dbConnection);
+            OracleCommand dbCommand = new OracleCommand(query.ToString(), dbConnection);
 
             // Заполнение параметров
             for (int i = 0; i < schema.Columns.Count; i++)
             {
                 Type type = schema.Columns[i].DataType;
-                dbCommand.Parameters.Add($"@par{i}", Convert.ChangeType(row.Cells[i].Value, type));
+                object value = DBNull.Value;
+                if (row.Cells[i].EditedFormattedValue != string.Empty)
+                    value = Convert.ChangeType(row.Cells[i].EditedFormattedValue, type);
+                dbCommand.Parameters.Add($"@par{i}", value);
             }
 
             dbCommand.ExecuteNonQuery();
@@ -133,34 +171,40 @@ namespace DataBaseApp
             DataTable schema = GetSchema(tableName);
 
             // Формирование запроса
-            StringBuilder query = new StringBuilder($"UPDATE {tableName} SET ");
+            StringBuilder query = new StringBuilder($"UPDATE \"{tableName}\" SET ");
             for (int i = 0; i < schema.Columns.Count; i++)
             {
                 if (IsPrimaryKey(schema, schema.Columns[i].ColumnName)) continue;
-                query.Append($"[{schema.Columns[i].ColumnName}]=@par{i}_new");
+                query.Append($"\"{schema.Columns[i].ColumnName}\"=@par{i}_new");
                 if (i < schema.Columns.Count - 1) query.Append(",");
             }
             query.Append(" WHERE ");
             for (int i = 0; i < schema.Columns.Count; i++)
             {
-                query.Append($"[{schema.Columns[i].ColumnName}]=@par{i}_old");
+                query.Append($"(\"{schema.Columns[i].ColumnName}\"=@par{i}_old OR (@par{i}_old IS NULL AND \"{schema.Columns[i].ColumnName}\" IS NULL))");
                 if (i < schema.Columns.Count - 1) query.Append(" AND ");
             }
             query.Append(";");
 
-            OleDbCommand dbCommand = new OleDbCommand(query.ToString(), dbConnection);
+            OracleCommand dbCommand = new OracleCommand(query.ToString(), dbConnection);
 
             // Заполнение параметров
             for (int i = 0; i < schema.Columns.Count; i++)
             {
                 if (IsPrimaryKey(schema, schema.Columns[i].ColumnName)) continue;
                 Type type = schema.Columns[i].DataType;
-                dbCommand.Parameters.Add($"@par{i}_new", Convert.ChangeType(row.Cells[i].EditedFormattedValue, type));
+                object value = DBNull.Value;
+                if (row.Cells[i].EditedFormattedValue != string.Empty)
+                    value = Convert.ChangeType(row.Cells[i].EditedFormattedValue, type);
+                dbCommand.Parameters.Add($"@par{i}_new", value);
             }
             for (int i = 0; i < schema.Columns.Count; i++)
             {
                 Type type = schema.Columns[i].DataType;
-                dbCommand.Parameters.Add($"@par{i}_old", Convert.ChangeType(row.Cells[i].FormattedValue, type));
+                object value = DBNull.Value;
+                if (row.Cells[i].FormattedValue != string.Empty)
+                    value = Convert.ChangeType(row.Cells[i].FormattedValue, type);
+                dbCommand.Parameters.Add($"@par{i}_old", value);
             }
 
             dbCommand.ExecuteNonQuery();
@@ -174,21 +218,24 @@ namespace DataBaseApp
             DataTable schema = GetSchema(tableName);
 
             // Формирование запроса
-            StringBuilder query = new StringBuilder($"DELETE FROM {tableName} WHERE ");
+            StringBuilder query = new StringBuilder($"DELETE FROM \"{tableName}\" WHERE ");
             for (int i = 0; i < schema.Columns.Count; i++)
             {
-                query.Append($"{schema.Columns[i].ColumnName}=@par{i}");
+                query.Append($"(\"{schema.Columns[i].ColumnName}\"=@par{i} OR (@par{i} IS NULL AND \"{schema.Columns[i].ColumnName}\" IS NULL))");
                 if (i < schema.Columns.Count - 1) query.Append(" AND ");
             }
             query.Append(";");
 
-            OleDbCommand dbCommand = new OleDbCommand(query.ToString(), dbConnection);
+            OracleCommand dbCommand = new OracleCommand(query.ToString(), dbConnection);
 
             // Заполнение параметров
             for (int i = 0; i < schema.Columns.Count; i++)
             {
                 Type type = schema.Columns[i].DataType;
-                dbCommand.Parameters.Add($"@par{i}", Convert.ChangeType(row.Cells[i].Value, type));
+                object value = DBNull.Value;
+                if (row.Cells[i].Value.GetType() != typeof(DBNull))
+                    value = Convert.ChangeType(row.Cells[i].Value, type);
+                dbCommand.Parameters.Add($"@par{i}", value);
             }
 
             dbCommand.ExecuteNonQuery();
@@ -200,23 +247,23 @@ namespace DataBaseApp
         /// <param name="tableName">Название таблицы</param>
         /// <param name="field">Поле</param>
         /// <returns>Курсор с отсортрованной таблицей</returns>
-        public OleDbDataReader OrderBy(string tableName, string field)
+        public OracleDataReader OrderBy(string tableName, string field)
         {
-            string query = $"SELECT * FROM {tableName} ORDER BY {field} DESC;";
-            OleDbCommand dbCommand = new OleDbCommand(query.ToString(), dbConnection);
+            string query = $"SELECT * FROM \"{tableName}\" ORDER BY \"{field}\" ASC;";
+            OracleCommand dbCommand = new OracleCommand(query.ToString(), dbConnection);
             return dbCommand.ExecuteReader();
         }
 
         public Dictionary<string, string> GetQueries()
         {
             Dictionary<string, string> queries = new Dictionary<string, string>();
-            DataTable schemaTable = dbConnection.GetOleDbSchemaTable(
-                OleDbSchemaGuid.Views,
-                new object[] { null, null, null }
+            DataTable schemaTable = dbConnection.GetSchema(
+                "Views",
+                new string[] { connectionData.userId.ToUpper(), null }
             );
             foreach (DataRow row in schemaTable.Rows)
             {
-                queries.Add(row["TABLE_NAME"].ToString(), row["VIEW_DEFINITION"].ToString());
+                queries.Add(row["VIEW_NAME"].ToString(), row["TEXT"].ToString());
             }
             return queries;
         }

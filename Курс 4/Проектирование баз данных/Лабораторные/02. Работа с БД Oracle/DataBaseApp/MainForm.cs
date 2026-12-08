@@ -1,20 +1,20 @@
+using Oracle.ManagedDataAccess.Client;
 using System;
 using System.Collections.Generic;
 using System.Data;
-using System.Data.OleDb;
 using System.IO;
 using System.Windows.Forms;
 
 namespace DataBaseApp
 {
-    public partial class Form1 : Form
+    public partial class MainForm : Form
     {
 
         Database database;
         Dictionary<string, string> queries;
-        string querieText = "";
+        DbConnectionDialog dbConnectionDialog = new DbConnectionDialog();
 
-        public Form1()
+        public MainForm()
         {
             InitializeComponent();
             this.buttonChoose.Image = IconExtractor.Extract(@"C:\Windows\System32\imageres.dll", -3)?.ToBitmap();
@@ -45,7 +45,7 @@ namespace DataBaseApp
         /// <returns></returns>
         private bool confirm(string actionName)
         {
-            var result = MessageBox.Show("Вы уверены?", actionName, MessageBoxButtons.YesNo, MessageBoxIcon.Question);
+            var result = MessageBox.Show("Вы уверены?", actionName, MessageBoxButtons.YesNo, MessageBoxIcon.Warning);
             return result == DialogResult.Yes;
         }
 
@@ -59,7 +59,7 @@ namespace DataBaseApp
         /// </summary>
         /// <param name="dbDataReader">Курсор чтения</param>
         /// <returns>Таблица с данными</returns>
-        private DataTable getTableFromDbReader(OleDbDataReader dbDataReader)
+        private DataTable getTableFromDbReader(OracleDataReader dbDataReader)
         {
             DataTable source = new DataTable();
 
@@ -94,13 +94,7 @@ namespace DataBaseApp
         {
             clearData();
 
-            OleDbDataReader dbDataReader = null;
-            try
-            {
-                string query = $"SELECT * FROM [{tableName}]";
-                dbDataReader = database.GetOleDbReader(query);
-            } 
-            catch (Exception) { }
+            OracleDataReader dbDataReader = database.GetFullTableReader(tableName);
 
             if (dbDataReader != null && !dbDataReader.IsClosed)
             {
@@ -141,13 +135,15 @@ namespace DataBaseApp
         /// </summary>
         private void buttonChoose_Click(object sender, EventArgs e)
         {
-            if (openFileDialog1.ShowDialog() == DialogResult.OK)
+            if (dbConnectionDialog.ShowDialog() == DialogResult.OK)
             {
-                this.Text = "Access Editor ("+openFileDialog1.FileName+")";
+                this.Text = "Access Editor ("+ dbConnectionDialog.Connection+")";
                 buttonOpen.Enabled = true;
                 buttonClose_Click(sender, e);
 
-                history($"Выбран файл {openFileDialog1.FileName}");
+                history($"Выбрано подключение {dbConnectionDialog.Connection}");
+
+                buttonOpen_Click(sender, e);
             }
         }
 
@@ -156,33 +152,41 @@ namespace DataBaseApp
         /// </summary>
         private void buttonOpen_Click(object sender, EventArgs e)
         {
-            if (openFileDialog1.FileName != "")
+            if (dbConnectionDialog.Connection != null)
             {
-                database = new Database(openFileDialog1.FileName);
-
-                history("Открыто соединение с файлом базы");
-
-                // Заполнение списка таблиц
-                treeViewTables.Nodes.Clear();
-                var tables = database.GetTableList();
-                for (int i = 0; i < tables.Rows.Count; i++)
-                    treeViewTables.Nodes.Add(tables.Rows[i][2].ToString());
-
-                history("Получен список таблиц");
-
-                treeViewQueries.Nodes.Clear();
-                queries = database.GetQueries();
-                foreach (var pair in queries)
+                try
                 {
-                    treeViewQueries.Nodes.Add(pair.Key);
-                }
-                history("Получен список запросов");
+                    database = new Database((RemoteConnection)dbConnectionDialog.Connection);
 
-                buttonClose.Enabled = true;
-                buttonDelete.Enabled = true;
-                buttonSort.Enabled = true;
-                comboBoxSort.Enabled = true;
-                buttonExecute.Enabled = true;
+                    history("Открыто соединение с файлом базы");
+
+                    // Заполнение списка таблиц
+                    treeViewTables.Nodes.Clear();
+                    var tables = database.GetTableList();
+                    for (int i = 0; i < tables.Rows.Count; i++)
+                        treeViewTables.Nodes.Add(tables.Rows[i][2].ToString());
+
+                    history("Получен список таблиц");
+
+                    treeViewQueries.Nodes.Clear();
+                    queries = database.GetQueries();
+                    foreach (var pair in queries)
+                    {
+                        treeViewQueries.Nodes.Add(pair.Key);
+                    }
+                    treeViewQueries.Nodes.Add(new TreeNode("Собственный") { Name = "NodeCustom" });
+                    history("Получен список запросов");
+
+                    buttonClose.Enabled = true;
+                    buttonDelete.Enabled = true;
+                    comboBoxSort.Enabled = true;
+                    buttonExecute.Enabled = true;
+                }
+                catch (OracleException ex)
+                {
+                    error("Ошибка подключения к базе данных: " + ex.Message);
+                    history("Ошибка подключения к базе данных: " + ex.Message);
+                }
             }
         }
 
@@ -196,6 +200,7 @@ namespace DataBaseApp
             clearData();
             treeViewTables.Nodes.Clear();
             treeViewQueries.Nodes.Clear();
+            treeViewQueries.Nodes.Add(new TreeNode("Собственный") { Name = "NodeCustom" });
             buttonClose.Enabled = false;
             buttonDelete.Enabled = false;
             buttonSort.Enabled = false;
@@ -211,7 +216,7 @@ namespace DataBaseApp
         private void buttonSort_Click(object sender, EventArgs e)
         {
             string tableName = treeViewTables.SelectedNode.Text;
-            OleDbDataReader dbDataReader = database.OrderBy(tableName, comboBoxSort.SelectedItem.ToString());
+            OracleDataReader dbDataReader = database.OrderBy(tableName, comboBoxSort.SelectedItem.ToString());
             dataGridView.DataSource = getTableFromDbReader(dbDataReader);
             dbDataReader.Close();
 
@@ -228,8 +233,16 @@ namespace DataBaseApp
                 string tableName = treeViewTables.SelectedNode.Text;
                 foreach (DataGridViewRow row in dataGridView.SelectedRows)
                 {
-                    database.DeleteRow(tableName, row);
-                    history($"Удалена запись {row.Index}");
+                    try
+                    {
+                        database.DeleteRow(tableName, row);
+                        history($"Удалена запись {row.Index+1} ({tableName})");
+                    }
+                    catch (Exception err)
+                    {
+                        error($"Произошла ошибка удаления записи {row.Index+1}:\n\r{err.Message}");
+                        history($"Произошла ошибка удаления записи {row.Index + 1} ({tableName}): {err.Message}");
+                    }
                 }
                 updateGUI(tableName);
             }
@@ -242,7 +255,7 @@ namespace DataBaseApp
         {
             try
             {
-                OleDbDataReader dbDataReader = database.GetOleDbReader(querieText);
+                OracleDataReader dbDataReader = database.GetReader(textBoxQuery.Text.Replace("\r\n", "\n"));
 
                 if (!dbDataReader.IsClosed)
                 {
@@ -257,7 +270,7 @@ namespace DataBaseApp
                 }
                 history($"Выполнен запрос {treeViewQueries.SelectedNode.Text}");
             }
-            catch (System.Data.OleDb.OleDbException err)
+            catch (OracleException err)
             {
                 error($"Произошла ошибка выполнения запроса:\n\r{err.Message}");
                 history($"Произошла ошибка выполнения запроса \"{treeViewQueries.SelectedNode.Text}\": {err.Message}");
@@ -295,14 +308,22 @@ namespace DataBaseApp
             {
                 try
                 {
-                    database.AddRow(tableName, dataGridView.Rows[e.RowIndex]);
                     addRowMode = false;
-                    history($"Добавлена новая запись ({e.RowIndex})");
+                    database.AddRow(tableName, dataGridView.Rows[e.RowIndex]);
+                    history($"Добавлена новая запись ({e.RowIndex}) ({tableName})");
                 }
                 catch (Exception err)
                 {
                     error($"Произошла ошибка добавления записи:\n\r{err.Message}");
-                    history($"Произошла ошибка добавления записи: {err.Message}");
+                    history($"Произошла ошибка добавления записи ({tableName}): {err.Message}");
+                }
+                finally
+                {
+                    this.BeginInvoke((MethodInvoker)delegate
+                    {
+                        treeViewTables.Focus();
+                        updateGUI(tableName);
+                    });
                 }
             }
             else if (dataGridView.IsCurrentRowDirty)
@@ -310,12 +331,16 @@ namespace DataBaseApp
                 try
                 {
                     database.EditRow(tableName, dataGridView.Rows[e.RowIndex]);
-                    history($"Изменена запись с номером {e.RowIndex}");
+                    history($"Изменена запись с номером {e.RowIndex+1} ({tableName})");
                 }
                 catch (Exception err)
                 {
                     error($"Произошла ошибка изменения записи с номером {e.RowIndex}:\n\r{err.Message}");
-                    history($"Произошла ошибка изменения записи с номером {e.RowIndex}: {err.Message}");
+                    history($"Произошла ошибка изменения записи с номером {e.RowIndex} ({tableName}): {err.Message}");
+                }
+                finally
+                {
+                    dataGridView.CancelEdit();
                 }
             }
         }
@@ -324,17 +349,36 @@ namespace DataBaseApp
         /// Метод, обрабатывающий выбор из списка запросов
         /// Пользовательский запрос сохраняется и восстанавливается при переключении
         /// </summary>
+        string customQuery = "";
+        bool custom = false;
         private void treeViewQueries_AfterSelect(object sender, TreeViewEventArgs e)
         {
+            if (custom)
+            {
+                textBoxQuery.ReadOnly = true;
+                customQuery = textBoxQuery.Text;
+                custom = false;
+            }
+
             if (treeViewQueries.SelectedNode.Text == "Запросы") return;
-            querieText = queries[treeViewQueries.SelectedNode.Text];
-            buttonExecute_Click(sender, e);
+            if (treeViewQueries.SelectedNode.Name == "NodeCustom")
+            {
+                textBoxQuery.ReadOnly = false;
+              
+                textBoxQuery.Text = customQuery.Replace("\n", "\r\n");
+                custom = true;
+            } 
+            else
+            {
+                textBoxQuery.Text = queries[treeViewQueries.SelectedNode.Text].Replace("\n", "\r\n");
+                buttonExecute_Click(sender, e);
+            }
         }
 
         /// <summary>
         /// Обработчик события загрузки программы
         /// </summary>
-        private void Form1_Load(object sender, EventArgs e)
+        private void MainForm_Load(object sender, EventArgs e)
         {
             history("Программа загружена");
         }
@@ -369,6 +413,14 @@ namespace DataBaseApp
                     error("Ошибка сохранения истории");
                 }
                 
+            }
+        }
+
+        private void comboBoxSort_SelectedIndexChanged(object sender, EventArgs e)
+        {
+            if (comboBoxSort.SelectedIndex != -1)
+            {
+                buttonSort.Enabled = true;
             }
         }
     }

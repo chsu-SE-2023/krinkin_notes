@@ -1,6 +1,6 @@
 namespace DataBaseApp
 {
-    partial class Form1
+    partial class MainForm
     {
         /// <summary>
         /// Обязательная переменная конструктора.
@@ -28,7 +28,8 @@ namespace DataBaseApp
         /// </summary>
         private void InitializeComponent()
         {
-            System.ComponentModel.ComponentResourceManager resources = new System.ComponentModel.ComponentResourceManager(typeof(Form1));
+            System.ComponentModel.ComponentResourceManager resources = new System.ComponentModel.ComponentResourceManager(typeof(MainForm));
+            System.Windows.Forms.TreeNode treeNode2 = new System.Windows.Forms.TreeNode("Собственный");
             this.tabControl1 = new System.Windows.Forms.TabControl();
             this.tabPage1 = new System.Windows.Forms.TabPage();
             this.splitContainer1 = new System.Windows.Forms.SplitContainer();
@@ -47,6 +48,7 @@ namespace DataBaseApp
             this.tabPage2 = new System.Windows.Forms.TabPage();
             this.splitContainer2 = new System.Windows.Forms.SplitContainer();
             this.treeViewQueries = new System.Windows.Forms.TreeView();
+            this.textBoxQuery = new System.Windows.Forms.TextBox();
             this.dataGridViewQuery = new System.Windows.Forms.DataGridView();
             this.toolStrip2 = new System.Windows.Forms.ToolStrip();
             this.buttonExecute = new System.Windows.Forms.ToolStripButton();
@@ -55,9 +57,9 @@ namespace DataBaseApp
             this.buttonHistorySave = new System.Windows.Forms.ToolStripButton();
             this.buttonHistoryClear = new System.Windows.Forms.ToolStripButton();
             this.textBoxHistory = new System.Windows.Forms.TextBox();
-            this.openFileDialog1 = new System.Windows.Forms.OpenFileDialog();
             this.directorySearcher1 = new System.DirectoryServices.DirectorySearcher();
             this.saveFileDialog1 = new System.Windows.Forms.SaveFileDialog();
+            this.splitContainer3 = new System.Windows.Forms.SplitContainer();
             this.tabControl1.SuspendLayout();
             this.tabPage1.SuspendLayout();
             ((System.ComponentModel.ISupportInitialize)(this.splitContainer1)).BeginInit();
@@ -75,6 +77,10 @@ namespace DataBaseApp
             this.toolStrip2.SuspendLayout();
             this.tabHistory.SuspendLayout();
             this.toolStrip3.SuspendLayout();
+            ((System.ComponentModel.ISupportInitialize)(this.splitContainer3)).BeginInit();
+            this.splitContainer3.Panel1.SuspendLayout();
+            this.splitContainer3.Panel2.SuspendLayout();
+            this.splitContainer3.SuspendLayout();
             this.SuspendLayout();
             // 
             // tabControl1
@@ -179,6 +185,7 @@ namespace DataBaseApp
             this.comboBoxSort.Name = "comboBoxSort";
             this.comboBoxSort.Size = new System.Drawing.Size(113, 21);
             this.comboBoxSort.TabIndex = 10;
+            this.comboBoxSort.SelectedIndexChanged += new System.EventHandler(this.comboBoxSort_SelectedIndexChanged);
             // 
             // textBox3
             // 
@@ -200,7 +207,7 @@ namespace DataBaseApp
             this.dataGridView.EditMode = System.Windows.Forms.DataGridViewEditMode.EditOnEnter;
             this.dataGridView.Location = new System.Drawing.Point(0, 0);
             this.dataGridView.Name = "dataGridView";
-            this.dataGridView.RowHeadersWidth = 82;
+            this.dataGridView.RowHeadersWidthSizeMode = System.Windows.Forms.DataGridViewRowHeadersWidthSizeMode.AutoSizeToAllHeaders;
             this.dataGridView.SelectionMode = System.Windows.Forms.DataGridViewSelectionMode.FullRowSelect;
             this.dataGridView.Size = new System.Drawing.Size(664, 393);
             this.dataGridView.TabIndex = 0;
@@ -227,7 +234,7 @@ namespace DataBaseApp
             this.buttonChoose.ImageTransparentColor = System.Drawing.Color.Magenta;
             this.buttonChoose.Name = "buttonChoose";
             this.buttonChoose.Size = new System.Drawing.Size(23, 22);
-            this.buttonChoose.Text = "Выбрать файл";
+            this.buttonChoose.Text = "Настроить подключение";
             this.buttonChoose.Click += new System.EventHandler(this.buttonChoose_Click);
             // 
             // toolStripSeparator1
@@ -282,7 +289,7 @@ namespace DataBaseApp
             // 
             // splitContainer2.Panel2
             // 
-            this.splitContainer2.Panel2.Controls.Add(this.dataGridViewQuery);
+            this.splitContainer2.Panel2.Controls.Add(this.splitContainer3);
             this.splitContainer2.Size = new System.Drawing.Size(783, 387);
             this.splitContainer2.SplitterDistance = 131;
             this.splitContainer2.TabIndex = 4;
@@ -292,9 +299,24 @@ namespace DataBaseApp
             this.treeViewQueries.Dock = System.Windows.Forms.DockStyle.Fill;
             this.treeViewQueries.Location = new System.Drawing.Point(0, 0);
             this.treeViewQueries.Name = "treeViewQueries";
+            treeNode2.Name = "NodeCustom";
+            treeNode2.Text = "Собственный";
+            this.treeViewQueries.Nodes.AddRange(new System.Windows.Forms.TreeNode[] {
+            treeNode2});
             this.treeViewQueries.Size = new System.Drawing.Size(131, 387);
             this.treeViewQueries.TabIndex = 1;
             this.treeViewQueries.AfterSelect += new System.Windows.Forms.TreeViewEventHandler(this.treeViewQueries_AfterSelect);
+            // 
+            // textBoxQuery
+            // 
+            this.textBoxQuery.Dock = System.Windows.Forms.DockStyle.Fill;
+            this.textBoxQuery.Font = new System.Drawing.Font("Cascadia Mono", 8.25F, System.Drawing.FontStyle.Regular, System.Drawing.GraphicsUnit.Point, ((byte)(204)));
+            this.textBoxQuery.Location = new System.Drawing.Point(0, 0);
+            this.textBoxQuery.Multiline = true;
+            this.textBoxQuery.Name = "textBoxQuery";
+            this.textBoxQuery.ReadOnly = true;
+            this.textBoxQuery.Size = new System.Drawing.Size(648, 106);
+            this.textBoxQuery.TabIndex = 2;
             // 
             // dataGridViewQuery
             // 
@@ -305,7 +327,7 @@ namespace DataBaseApp
             this.dataGridViewQuery.Name = "dataGridViewQuery";
             this.dataGridViewQuery.RowHeadersVisible = false;
             this.dataGridViewQuery.RowHeadersWidth = 12;
-            this.dataGridViewQuery.Size = new System.Drawing.Size(648, 387);
+            this.dataGridViewQuery.Size = new System.Drawing.Size(648, 277);
             this.dataGridViewQuery.TabIndex = 1;
             // 
             // toolStrip2
@@ -385,10 +407,6 @@ namespace DataBaseApp
             this.textBoxHistory.Size = new System.Drawing.Size(786, 390);
             this.textBoxHistory.TabIndex = 0;
             // 
-            // openFileDialog1
-            // 
-            this.openFileDialog1.Filter = "Access Files|*.mdb;*.accdb|All files|*.*";
-            // 
             // directorySearcher1
             // 
             this.directorySearcher1.ClientTimeout = System.TimeSpan.Parse("-00:00:01");
@@ -399,16 +417,34 @@ namespace DataBaseApp
             // 
             this.saveFileDialog1.Filter = "Text Files|*.txt;*.accdb|All files|*.*";
             // 
-            // Form1
+            // splitContainer3
+            // 
+            this.splitContainer3.Dock = System.Windows.Forms.DockStyle.Fill;
+            this.splitContainer3.Location = new System.Drawing.Point(0, 0);
+            this.splitContainer3.Name = "splitContainer3";
+            this.splitContainer3.Orientation = System.Windows.Forms.Orientation.Horizontal;
+            // 
+            // splitContainer3.Panel1
+            // 
+            this.splitContainer3.Panel1.Controls.Add(this.textBoxQuery);
+            // 
+            // splitContainer3.Panel2
+            // 
+            this.splitContainer3.Panel2.Controls.Add(this.dataGridViewQuery);
+            this.splitContainer3.Size = new System.Drawing.Size(648, 387);
+            this.splitContainer3.SplitterDistance = 106;
+            this.splitContainer3.TabIndex = 3;
+            // 
+            // MainForm
             // 
             this.AutoScaleDimensions = new System.Drawing.SizeF(6F, 13F);
             this.AutoScaleMode = System.Windows.Forms.AutoScaleMode.Font;
             this.ClientSize = new System.Drawing.Size(800, 450);
             this.Controls.Add(this.tabControl1);
             this.MinimumSize = new System.Drawing.Size(211, 295);
-            this.Name = "Form1";
+            this.Name = "MainForm";
             this.Text = "Access Editor";
-            this.Load += new System.EventHandler(this.Form1_Load);
+            this.Load += new System.EventHandler(this.MainForm_Load);
             this.tabControl1.ResumeLayout(false);
             this.tabPage1.ResumeLayout(false);
             this.tabPage1.PerformLayout();
@@ -433,6 +469,11 @@ namespace DataBaseApp
             this.tabHistory.PerformLayout();
             this.toolStrip3.ResumeLayout(false);
             this.toolStrip3.PerformLayout();
+            this.splitContainer3.Panel1.ResumeLayout(false);
+            this.splitContainer3.Panel1.PerformLayout();
+            this.splitContainer3.Panel2.ResumeLayout(false);
+            ((System.ComponentModel.ISupportInitialize)(this.splitContainer3)).EndInit();
+            this.splitContainer3.ResumeLayout(false);
             this.ResumeLayout(false);
 
         }
@@ -442,7 +483,6 @@ namespace DataBaseApp
         private System.Windows.Forms.TabPage tabPage1;
         private System.Windows.Forms.DataGridView dataGridView;
         private System.Windows.Forms.TabPage tabPage2;
-        private System.Windows.Forms.OpenFileDialog openFileDialog1;
         private System.Windows.Forms.TreeView treeViewTables;
         private System.Windows.Forms.TextBox textBox1;
         private System.Windows.Forms.TabPage tabHistory;
@@ -467,5 +507,7 @@ namespace DataBaseApp
         private System.Windows.Forms.ToolStrip toolStrip2;
         private System.Windows.Forms.ToolStripButton buttonExecute;
         private System.Windows.Forms.SaveFileDialog saveFileDialog1;
+        private System.Windows.Forms.TextBox textBoxQuery;
+        private System.Windows.Forms.SplitContainer splitContainer3;
     }
 }
