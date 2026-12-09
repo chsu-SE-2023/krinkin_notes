@@ -1,6 +1,6 @@
 ﻿using System;
+using System.Linq;
 using System.Net;
-using System.Net.NetworkInformation;
 using System.Runtime.InteropServices;
 using System.Text;
 using System.Threading;
@@ -13,44 +13,54 @@ namespace WhyPingIsAGuiAppNow
 {
 	public partial class Form1 : Form
 	{
-		IntPtr currentDescriptor;
-        bool hangRequested = false;
+		private IntPtr _currentDescriptor = IntPtr.Zero;
+		private bool _hangRequested;
 
 		public Form1()
 		{
 			InitializeComponent();
-			currentDescriptor = IcmpCreateFile();
 		}
 
 		~Form1()
 		{
-			IcmpCloseHandle(currentDescriptor);
+			IcmpCloseHandle(_currentDescriptor);
 		}
 
-		private void doPing(uint ip, byte[] payload, byte[] replyBuffer)
+		private void Error(string message)
 		{
-            uint count = IcmpSendEcho(
-                currentDescriptor,
+			MessageBox.Show(message, @"Ошибка", MessageBoxButtons.OK, MessageBoxIcon.Error);
+		}
+
+		private void DoPing(uint ip, byte[] payload, byte[] replyBuffer)
+		{
+			var options = new IcmpOptions
+			{
+				Ttl = (byte)numericUpDownTTL.Value
+			};
+			var handle = GCHandle.Alloc(options, GCHandleType.Pinned);
+            IcmpSendEcho(
+                _currentDescriptor,
                 ip,
                 payload,
                 (ushort)payload.Length,
-                IntPtr.Zero,
+                handle.AddrOfPinnedObject(),
                 replyBuffer,
                 (uint)replyBuffer.Length,
                 (uint)numericUpDownTimeout.Value
             );
-            var reply = Marshal.PtrToStructure<ICMP_ECHO_REPLY>(Marshal.UnsafeAddrOfPinnedArrayElement(replyBuffer, 0));
+            handle.Free();
+            var reply = Marshal.PtrToStructure<IcmpEchoReply>(Marshal.UnsafeAddrOfPinnedArrayElement(replyBuffer, 0));
             StringBuilder sb = new();
             if (reply.Status == 0)
             {
-                sb.Append($"Ответ: RTT={reply.RoundTripTime}мс, ");
+                sb.Append($"Ответ от {new IPAddress(ip)}: RTT={reply.RoundTripTime}мс, ");
                 sb.Append($"Размер={reply.DataSize}, ");
                 sb.Append($"TTL={reply.Options.Ttl}, ");
                 sb.Append($"Статус={IcmpStatus[reply.Status]}\r\n");
             }
             else
             {
-                sb.Append($"Ответ: Статус={IcmpStatus[reply.Status]}\r\n");
+                sb.Append($"Ответот {new IPAddress(ip)}: Статус={IcmpStatus[reply.Status]}\r\n");
             }
 
             textBoxStatus.Invoke(() => {
@@ -59,23 +69,48 @@ namespace WhyPingIsAGuiAppNow
             });
         }
 
+		private static IPAddress ResolveIp(string ipString)
+		{
+			if (ipString.Any(char.IsLetter))
+			{
+				var ips = Dns.GetHostAddresses(ipString);
+				return ips.Length > 0 ? ips[0] : null;
+			}
+
+			try
+			{
+				return IPAddress.Parse(ipString);
+			}
+			catch (FormatException)
+			{
+				return null;
+			}
+		}
+
 		private void pingButton_Click(object sender, EventArgs e)
 		{
 			pingButton.Enabled = false;
             buttonCancel.Enabled = true;
-            hangRequested = false;
-            byte[] payload = new byte[(short)requestSizeBox.Value];
+            _hangRequested = false;
+            _currentDescriptor = IcmpCreateFile();
+            var payload = new byte[(short)requestSizeBox.Value];
 			new Random().NextBytes(payload);
-			uint ip = BitConverter.ToUInt32(IPAddress.Parse(textBoxAddress.Text).GetAddressBytes(), 0);
-			int replyStructSize = Marshal.SizeOf<ICMP_ECHO_REPLY>();
-			byte[] replyBuffer = new byte[replyStructSize + payload.Length + 8];
+			var ip = ResolveIp(textBoxAddress.Text);
+			if (ip == null)
+			{
+				Error("Не удалось распознать IP адрес для " + textBoxAddress.Text);
+				return;
+			}
+			var ipB = BitConverter.ToUInt32(ip.GetAddressBytes(), 0);
+			var replyStructSize = Marshal.SizeOf<IcmpEchoReply>();
+			var replyBuffer = new byte[replyStructSize + payload.Length + 8];
 
 			if (checkBoxUntilEnd.Checked)
 			{
-                Task task = new Task(() => {
-                    while (!hangRequested)
+				var task = new Task(() => {
+                    while (!_hangRequested)
                     {
-                        doPing(ip, payload, replyBuffer);
+                        DoPing(ipB, payload, replyBuffer);
                         Thread.Sleep(1000);
                     }
                     pingButton.Invoke(() => { pingButton.Enabled = true; });
@@ -85,11 +120,11 @@ namespace WhyPingIsAGuiAppNow
 			}
 			else
 			{
-                Task task = new Task(() => {
-                    for (int i = 0; i < requestsCountBox.Value; i++)
+				var task = new Task(() => {
+                    for (var i = 0; i < requestsCountBox.Value; i++)
                     {
-                        if (hangRequested) break;
-                        doPing(ip, payload, replyBuffer);
+                        if (_hangRequested) break;
+                        DoPing(ipB, payload, replyBuffer);
                         Thread.Sleep(1000);
                     }
                     pingButton.Invoke(() => { pingButton.Enabled = true; });
@@ -101,16 +136,13 @@ namespace WhyPingIsAGuiAppNow
 
 		private void buttonCancel_Click(object sender, EventArgs e)
 		{
-            hangRequested = true;
-            IcmpCloseHandle(currentDescriptor);
+            _hangRequested = true;
+            IcmpCloseHandle(_currentDescriptor);
 		}
 
         private void checkBoxUntilEnd_CheckedChanged(object sender, EventArgs e)
         {
-			if (checkBoxUntilEnd.Checked)
-				requestsCountBox.Enabled = false;
-			else
-                requestsCountBox.Enabled = true;
+	        requestsCountBox.Enabled = !checkBoxUntilEnd.Checked;
         }
     }
 }

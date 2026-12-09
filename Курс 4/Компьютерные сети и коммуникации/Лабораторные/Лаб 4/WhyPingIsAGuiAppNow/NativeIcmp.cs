@@ -4,18 +4,10 @@ using System.Runtime.InteropServices;
 
 namespace WhyPingIsAGuiAppNow
 {
-	public class IPAddr(byte s_b1, byte s_b2, byte s_b3, byte s_b4)
-	{
-		public Int32 AsInt32()
-		{
-			return BitConverter.ToInt32([s_b1, s_b2, s_b3, s_b4], 0);
-		}
-	}
-
 	public static class NativeIcmp
 	{
 		[StructLayout(LayoutKind.Sequential)]
-		public struct ICMP_ECHO_REPLY
+		public struct IcmpEchoReply
 		{
 			public uint Address;
 			public uint Status;
@@ -23,11 +15,11 @@ namespace WhyPingIsAGuiAppNow
 			public ushort DataSize;
 			public ushort Reserved;
 			public IntPtr DataPointer;
-			public ICMP_OPTIONS Options;
+			public IcmpOptions Options;
 		}
 
 		[StructLayout(LayoutKind.Sequential)]
-		public struct ICMP_OPTIONS
+		public struct IcmpOptions
 		{
 			public byte Ttl;
 			public byte Tos;
