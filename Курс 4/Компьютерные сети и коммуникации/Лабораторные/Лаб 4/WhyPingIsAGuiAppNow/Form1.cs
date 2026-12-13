@@ -26,7 +26,7 @@ namespace WhyPingIsAGuiAppNow
 			IcmpCloseHandle(_currentDescriptor);
 		}
 
-		private void Error(string message)
+		private static void Error(string message)
 		{
 			MessageBox.Show(message, @"Ошибка", MessageBoxButtons.OK, MessageBoxIcon.Error);
 		}

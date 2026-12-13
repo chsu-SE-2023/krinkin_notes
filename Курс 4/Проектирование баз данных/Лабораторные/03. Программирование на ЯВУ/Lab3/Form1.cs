@@ -1,86 +1,81 @@
 ﻿using Oracle.ManagedDataAccess.Client;
 using System;
 using System.Data;
-using System.Data.OleDb;
 using System.Windows.Forms;
 
 namespace Lab3
 {
 	public partial class Form1 : Form
 	{
-		DataBase dataBase;
+		private readonly DataBase _dataBase;
 
 		public Form1()
 		{
 			InitializeComponent();
-            dataBase = new DataBase();
+            _dataBase = new DataBase();
 		}
 
-        private void clearData()
+        private void ClearData()
         {
             dataGridView1.DataSource = null;
             dataGridView1.Columns.Clear();
             dataGridView1.Rows.Clear();
         }
 
-        private DataTable getTableFromDbReader(OracleDataReader dbDataReader)
+        private static DataTable GetTableFromDbReader(OracleDataReader dbDataReader)
         {
-            DataTable source = new DataTable();
+            var source = new DataTable();
 
-            if (!dbDataReader.IsClosed)
+            if (dbDataReader.IsClosed) return source;
+            for (var i = 0; i < dbDataReader.FieldCount; i++)
             {
-                for (int i = 0; i < dbDataReader.FieldCount; i++)
-                {
-                    string rowName = dbDataReader.GetName(i);
-                    source.Columns.Add(rowName, dbDataReader.GetFieldType(i));
-                }
+                var rowName = dbDataReader.GetName(i);
+                source.Columns.Add(rowName, dbDataReader.GetFieldType(i));
+            }
 
-                while (dbDataReader.Read())
-                {
-                    object[] row = new object[dbDataReader.FieldCount];
+            while (dbDataReader.Read())
+            {
+                var row = new object[dbDataReader.FieldCount];
 
-                    for (int i = 0; i < dbDataReader.FieldCount; i++)
-                    {
-                        row[i] = dbDataReader[i];
-                    }
-                    source.Rows.Add(row);
+                for (var i = 0; i < dbDataReader.FieldCount; i++)
+                {
+                    row[i] = dbDataReader[i];
                 }
+                source.Rows.Add(row);
             }
 
             return source;
         }
 
-        private void updateGUI(string tableName)
+        private void UpdateGui(string tableName)
         {
-            clearData();
+            ClearData();
 
-            OracleDataReader dbDataReader = null;
-            string query = $"SELECT * FROM {tableName}";
-                dbDataReader = dataBase.GetReader(query);
+            var query = $"SELECT * FROM {tableName}";
+            var dbDataReader = _dataBase.GetReader(query);
 
-            if (dbDataReader != null && !dbDataReader.IsClosed)
+            if (dbDataReader == null || dbDataReader.IsClosed) return;
+            dataGridView1.DataSource = GetTableFromDbReader(dbDataReader);
+            foreach (DataGridViewColumn column in dataGridView1.Columns)
             {
-                dataGridView1.DataSource = getTableFromDbReader(dbDataReader);
-                foreach (DataGridViewColumn column in dataGridView1.Columns)
-                {
-                    column.SortMode = DataGridViewColumnSortMode.NotSortable;
-                }
-                dbDataReader.Close();
+                column.SortMode = DataGridViewColumnSortMode.NotSortable;
             }
+            dbDataReader.Close();
         }
 
 
         private void Form1_Load(object sender, EventArgs e)
 		{
-            updateGUI("streets");
+            UpdateGui("streets");
 		}
 
         private void button1_Click(object sender, EventArgs e)
         {
-            dataBase.ActionOne();
-            dataBase.ActionTwo();
-            dataBase.ActionThree();
-            updateGUI("streets");
+            _dataBase.ActionOne();
+            _dataBase.ActionTwo();
+            _dataBase.ActionThree();
+            UpdateGui("streets");
+            MessageBox.Show(@"Действия выполнены", @"Готово",MessageBoxButtons.OK, MessageBoxIcon.Information);
         }
     }
 }
