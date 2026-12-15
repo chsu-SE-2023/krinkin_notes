@@ -8,16 +8,14 @@ namespace HowManyDingusesAreInYourNetwork
 	public partial class MainForm : Form
 	{
 		private readonly NetworkModel _model;
-		private readonly HelpForm _helpForm;
 
 		public MainForm()
 		{
 			InitializeComponent();
-			_helpForm = new HelpForm();
 			_model = new NetworkModel();
 			comboBoxType.Items.AddRange(SegmentTypes.GetNames());
 		}
-
+		
 		private void UpdateUi()
 		{
 			var table = _model.GetAsTable();
@@ -31,7 +29,6 @@ namespace HowManyDingusesAreInYourNetwork
 			textBoxStatus.Text = status.Message;
 			ledStatus.BackColor = status.Color;
 		}
-
 		private void buttonAdd_Click(object sender, EventArgs e)
 		{
 			var segment = new NetSegment
@@ -42,7 +39,6 @@ namespace HowManyDingusesAreInYourNetwork
 			_model.AddSegment(segment);
 			UpdateUi();
 		}
-
 		private void buttonRemove_Click(object sender, EventArgs e)
 		{
 			var dialogResult = MessageBox.Show(@"Вы действительно хотите удалить выделенные сегменты?", @"Подтверждение", MessageBoxButtons.YesNo,  MessageBoxIcon.Question);
@@ -53,10 +49,15 @@ namespace HowManyDingusesAreInYourNetwork
 			_model.RemoveSegments([.. selected]);
 			UpdateUi();
 		}
-		
 		private void comboBoxType_SelectedIndexChanged(object sender, EventArgs e)
 		{
 			buttonAdd.Enabled = comboBoxType.SelectedIndex != -1;
+		}
+		
+		private void buttonHelp_Click(object sender, EventArgs e)
+		{
+			var helpForm = new HelpForm();
+			helpForm.Show();
 		}
 		
 		#region Перемещение строк
@@ -85,10 +86,5 @@ namespace HowManyDingusesAreInYourNetwork
 			UpdateUi();
 		}
 		#endregion
-
-		private void buttonHelp_Click(object sender, EventArgs e)
-		{
-			_helpForm.Show();
-		}
 	}
 }

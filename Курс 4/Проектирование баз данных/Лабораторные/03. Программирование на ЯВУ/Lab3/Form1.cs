@@ -39,7 +39,9 @@ namespace Lab3
 
                 for (var i = 0; i < dbDataReader.FieldCount; i++)
                 {
-                    row[i] = dbDataReader[i];
+                    if (dbDataReader.GetFieldType(i) == typeof(decimal))
+                        row[i] = dbDataReader.GetDouble(i);
+                    else row[i] = dbDataReader[i];
                 }
                 source.Rows.Add(row);
             }
@@ -62,14 +64,13 @@ namespace Lab3
             }
             dbDataReader.Close();
         }
-
-
+        
         private void Form1_Load(object sender, EventArgs e)
 		{
             UpdateGui("streets");
 		}
 
-        private void button1_Click(object sender, EventArgs e)
+        private void buttonExecute_Click(object sender, EventArgs e)
         {
             _dataBase.ActionOne();
             _dataBase.ActionTwo();

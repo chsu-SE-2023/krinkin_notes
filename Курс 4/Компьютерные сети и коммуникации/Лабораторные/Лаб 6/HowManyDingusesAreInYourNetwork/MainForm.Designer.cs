@@ -216,7 +216,7 @@
 			// ledStatus
 			// 
 			this.ledStatus.Anchor = ((System.Windows.Forms.AnchorStyles)(((System.Windows.Forms.AnchorStyles.Top | System.Windows.Forms.AnchorStyles.Bottom) | System.Windows.Forms.AnchorStyles.Left)));
-			this.ledStatus.BackColor = System.Drawing.Color.Yellow;
+			this.ledStatus.BackColor = System.Drawing.Color.Gray;
 			this.ledStatus.BorderStyle = System.Windows.Forms.BorderStyle.FixedSingle;
 			this.ledStatus.Location = new System.Drawing.Point(2, 0);
 			this.ledStatus.Name = "ledStatus";

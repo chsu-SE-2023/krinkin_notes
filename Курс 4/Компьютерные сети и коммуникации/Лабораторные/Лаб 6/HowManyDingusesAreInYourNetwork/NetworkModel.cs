@@ -56,7 +56,7 @@ namespace HowManyDingusesAreInYourNetwork
 				
 				value += _segments[i].SegmentType.CablePdv * _segments[i].Lenght;
 				
-				if (_segments[i].SegmentType.Name == "AUI")
+				if (_segments[i].SegmentType.Name == "AUI" && _segments[i].Lenght > 2)
 					value += (_segments[i].Lenght - 2) * 0.1026F;
 			}
 			return value;
@@ -68,6 +68,7 @@ namespace HowManyDingusesAreInYourNetwork
 			for (var i = 0; i < _segments.Count; i++)
 			{
 				if (i == 0) value += _segments[i].SegmentType.NodePvv.Emit;
+				else if (i == _segments.Count - 1) continue;
 				else value += _segments[i].SegmentType.NodePvv.Transit;
 			}
 			return value;
