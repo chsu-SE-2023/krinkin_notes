@@ -11,6 +11,8 @@ import com.vaadin.flow.component.textfield.TextArea;
 import com.vaadin.flow.component.textfield.TextField;
 import com.vaadin.flow.router.Route;
 
+import java.io.EOFException;
+import java.io.IOException;
 import java.nio.file.Path;
 
 @Route
@@ -18,49 +20,61 @@ public class MainView extends VerticalLayout {
 
     private final IntegerField countField = new IntegerField();
     private final TextField filename = new TextField();
-    private final TextArea textArea = new TextArea();
+    private final TextArea binaryText = new TextArea();
 
     public MainView() {
-        H2 label = new H2("Лабораторная работа №5");
+        var label = new H2("Лабораторная работа №5");
         add(label);
 
-        Div fileCreate = new Div();
+        var fileCreate = new Div();
         fileCreate.getStyle().set("display", "grid");
         fileCreate.getStyle().set("grid-template-columns", "auto auto");
         fileCreate.getStyle().set("grid-gap", "0 1rem");
 
-        Button readButton = new Button("Read file",
-                event -> readFileHandler());
-        fileCreate.add(readButton);
-
-        filename.setPlaceholder("Filename");
-        filename.setValue("numbers.bin");
-        fileCreate.add(filename);
-
-        Button genButton = new Button("Generate file",
+        var genButton = new Button("Сгенерировать",
                 event -> generateFileHandler());
         fileCreate.add(genButton);
 
+        filename.setPlaceholder("Имя файла");
+        filename.setValue("numbers.bin");
+        fileCreate.add(filename);
+
+        var readButton = new Button("Прочесть",
+                event -> {
+                    try {
+                        readFileHandler();
+                    } catch (IOException e) {
+                        throw new RuntimeException(e);
+                    }
+                });
+        fileCreate.add(readButton);
+
         countField.setStepButtonsVisible(true);
-        countField.setLabel("Count");
+        countField.setLabel("Количество чисел");
         countField.setValue(20);
         fileCreate.add(countField);
 
         add(fileCreate);
 
-        textArea.setWidthFull();
-        textArea.setMaxWidth(50, Unit.PERCENTAGE);
-        textArea.setLabel("Binary File");
-        add(textArea);
+        binaryText.setWidthFull();
+        binaryText.setMaxWidth(50, Unit.PERCENTAGE);
+        binaryText.setLabel("Содержимое файла");
+        add(binaryText);
     }
 
     void generateFileHandler() {
-        BinaryFile file = new BinaryFile(Path.of(filename.getValue()));
+        var file = new BinaryFile(Path.of(filename.getValue()));
         file.generateFile(countField.getValue());
     }
 
-    void readFileHandler() {
-        BinaryFile file = new BinaryFile(Path.of(filename.getValue()));
-        file.readFile();
+    void readFileHandler() throws IOException {
+        var file = new BinaryFile(Path.of(filename.getValue()));
+        try (var stream = file.getFileStream()) {
+            int number = -1;
+            binaryText.setValue("");
+            while ((number = stream.readInt()) != -1) {
+                binaryText.setValue(binaryText.getValue() + number + "\n");
+            }
+        } catch (EOFException ignored) {}
     }
 }

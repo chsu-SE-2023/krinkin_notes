@@ -16,26 +16,20 @@ public class BinaryFile {
     }
 
     public void generateFile(int size) {
-        try (OutputStream out = new BufferedOutputStream(Files.newOutputStream(this.path, CREATE, WRITE))) {
-            for (int i = 0; i < size; i++) {
-                Random random = new Random();
+        try (DataOutputStream out = new DataOutputStream(Files.newOutputStream(this.path, CREATE, WRITE, TRUNCATE_EXISTING))) {
+            Random random = new Random();
+            for (int i = 0; i < random.nextInt(size); i++) {
                 int number = random.nextInt(10000);
-                out.write(number);
+                out.writeInt(number);
             }
-        } catch (IOException x) {
-            System.err.println(x);
+        } catch (IOException e) {
+            throw new RuntimeException(e);
         }
     }
 
-    public void readFile() {
-        try (InputStream in = Files.newInputStream(this.path);
-             BufferedReader reader = new BufferedReader(new InputStreamReader(in))) {
-            int number = -1;
-            while ((number = reader.read()) != -1) {
-                System.out.println(number);
-            }
-        } catch (IOException x) {
-            System.err.println(x);
-        }
+    public DataInputStream getFileStream() throws IOException {
+        return new DataInputStream(
+                new BufferedInputStream(Files.newInputStream(this.path))
+        );
     }
 }

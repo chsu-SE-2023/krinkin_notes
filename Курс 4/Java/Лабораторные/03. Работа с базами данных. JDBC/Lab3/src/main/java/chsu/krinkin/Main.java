@@ -4,6 +4,7 @@ import chsu.krinkin.types.DateSpinner;
 
 import javax.swing.*;
 import javax.swing.table.DefaultTableModel;
+import java.awt.*;
 import java.sql.*;
 import java.time.LocalDate;
 import java.util.Vector;
@@ -12,56 +13,84 @@ public class Main {
     
     private static final String connectionString = "jdbc:ucanaccess://Lab3.mdb";
     private static final String base_query = """
-            SELECT
-                %s
-            FROM
-                ([Движение товаров] AS Движ
-                INNER JOIN [Магазин] ON Движ.[ID магазина] = [Магазин].[ID магазина])
-                INNER JOIN [Товар] ON Движ.[Артикул] = [Товар].[Артикул]
-            WHERE
-                [Товар].[Поставщик] = "Мелькомбинат"
-                AND [Магазин].[Район] IN ("Октябрьский", "Первомайский")
-                AND Движ.[Тип операции] = "Продажа"
-                AND Движ.[Дата] Between ? And ?;
-        """;
-    private static final String table_query = base_query.formatted("*");
-    private static final String query = base_query.formatted("SUM(Движ.[Количество упаковок, шт] * [Товар].[Количество в упаковке] * Движ.[Цена руб/шт]) AS [Стоимость]");
+        SELECT
+            %s
+        FROM
+            ([Движение товаров] AS Движ
+            INNER JOIN [Магазин] ON Движ.[ID магазина] = [Магазин].[ID магазина])
+            INNER JOIN [Товар] ON Движ.[Артикул] = [Товар].[Артикул]
+    """;
+    private static final String filter = """
+        WHERE
+            [Товар].[Поставщик] = "Мелькомбинат"
+            AND [Магазин].[Район] IN ("Октябрьский", "Первомайский")
+            AND Движ.[Тип операции] = "Продажа"
+            AND Движ.[Дата] Between ? And ?;
+    """;
+    private static final String table_query = base_query.formatted("*")+filter;
+    private static final String query = base_query.formatted("SUM(Движ.[Количество упаковок, шт] * [Товар].[Количество в упаковке] * Движ.[Цена руб/шт]) AS [Стоимость]")+filter;
 
     public static void main(String[] args) {
         var window = new JFrame();
         window.setLayout(null);
         window.setDefaultCloseOperation(JFrame.EXIT_ON_CLOSE);
-        window.setSize(1200, 600);
+        window.setSize(1400, 600);
         window.setResizable(false);
 
         var table = new JTable();
         var sp = new JScrollPane(table);
-        sp.setBounds(200, 0, 1000, 600);
+        sp.setBounds(200, 0, 1185, 562);
         window.add(sp);
 
-        var label = new JLabel("Lab 3");
+        var label = new JLabel("Лабораторная работа №3");
+        label.setBounds(25, 0, 200, 30);
         window.add(label);
 
+        var spinnerLabel = new JLabel("Диапазон дат");
+        spinnerLabel.setBounds(15, 30, 200, 30);
+        window.add(spinnerLabel);
+
         var start_date = new DateSpinner();
-        start_date.setBounds(0, 0, 0, 0);
+        start_date.setBounds(0, 55, 200, 30);
         window.add(start_date);
 
         var end_date = new DateSpinner();
-        end_date.setBounds(0, 60, 0, 0);
+        end_date.setBounds(0, 90, 200, 30);
         window.add(end_date);
 
+        var calculateButton = new JButton("Рассчитать");
+        calculateButton.setBounds(40, 130, 120, 30);
+        window.add(calculateButton);
+
+        var resultLabel = new JLabel();
+        resultLabel.setBounds(15, 160, 200, 30);
+        window.add(resultLabel);
+
         try (Connection conn = DriverManager.getConnection(connectionString);
-             PreparedStatement stmt = conn.prepareStatement(table_query)) {
+             Statement stmt = conn.createStatement()) {
 
-            stmt.setDate(1, Date.valueOf(LocalDate.of(2021, 6, 1)));
-            stmt.setDate(2, Date.valueOf(LocalDate.of(2021, 6, 4)));
-
-            try (ResultSet result = stmt.executeQuery()) {
+            try (ResultSet result = stmt.executeQuery(base_query.formatted("*"))) {
                 table.setModel(buildTableModel(result));
             }
-        } catch (SQLException e) {
-            throw new RuntimeException(e);
+        } catch (SQLException ex) {
+            throw new RuntimeException(ex);
         }
+
+        calculateButton.addActionListener(e -> {
+            try (Connection conn = DriverManager.getConnection(connectionString);
+                 PreparedStatement stmt = conn.prepareStatement(table_query)) {
+
+                stmt.setDate(1, Date.valueOf(start_date.getDate()));
+                stmt.setDate(2, Date.valueOf(end_date.getDate()));
+
+                try (ResultSet result = stmt.executeQuery()) {
+                    table.setModel(buildTableModel(result));
+                }
+            } catch (SQLException ex) {
+                throw new RuntimeException(ex);
+            }
+            resultLabel.setText("Результат: %.2f руб".formatted(calculate(start_date.getDate(), end_date.getDate())));
+        });
 
         window.setVisible(true);
     }
