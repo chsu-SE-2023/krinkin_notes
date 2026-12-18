@@ -12,6 +12,7 @@ import java.util.Vector;
 public class Main {
     
     private static final String connectionString = "jdbc:ucanaccess://Lab3.mdb";
+    // Скелет запроса без условий
     private static final String base_query = """
         SELECT
             %s
@@ -20,6 +21,7 @@ public class Main {
             INNER JOIN [Магазин] ON Движ.[ID магазина] = [Магазин].[ID магазина])
             INNER JOIN [Товар] ON Движ.[Артикул] = [Товар].[Артикул]
     """;
+    // Условие выбора по заданию
     private static final String filter = """
         WHERE
             [Товар].[Поставщик] = "Мелькомбинат"
@@ -27,7 +29,9 @@ public class Main {
             AND Движ.[Тип операции] = "Продажа"
             AND Движ.[Дата] Between ? And ?;
     """;
+    // Выбор всех столбцов с условием
     private static final String table_query = base_query.formatted("*")+filter;
+    // Аггрегатная функция с условием
     private static final String query = base_query.formatted("SUM(Движ.[Количество упаковок, шт] * [Товар].[Количество в упаковке] * Движ.[Цена руб/шт]) AS [Стоимость]")+filter;
 
     public static void main(String[] args) {
@@ -77,6 +81,7 @@ public class Main {
         }
 
         calculateButton.addActionListener(e -> {
+            // Получение таблицы с отобранными строками
             try (Connection conn = DriverManager.getConnection(connectionString);
                  PreparedStatement stmt = conn.prepareStatement(table_query)) {
 
@@ -89,12 +94,18 @@ public class Main {
             } catch (SQLException ex) {
                 throw new RuntimeException(ex);
             }
+            // Расчёт
             resultLabel.setText("Результат: %.2f руб".formatted(calculate(start_date.getDate(), end_date.getDate())));
         });
 
         window.setVisible(true);
     }
 
+    /**
+     * Расчёт стоимости
+     * @param start - начальная дата
+     * @param end - конечная дата
+     */
     private static Double calculate(LocalDate start, LocalDate end) {
         try (Connection conn = DriverManager.getConnection(connectionString);
              PreparedStatement stmt = conn.prepareStatement(query)) {
@@ -112,6 +123,10 @@ public class Main {
         return -1.0;
     }
 
+    /**
+     * Построение таблицы из SQL запроса
+     * @param rs - курсор запроса
+     */
     public static DefaultTableModel buildTableModel(ResultSet rs) throws SQLException {
         ResultSetMetaData metaData = rs.getMetaData();
         int columnCount = metaData.getColumnCount();

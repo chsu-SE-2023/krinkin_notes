@@ -26,7 +26,10 @@ public class Customer {
                 String.format("%02d", r.nextInt(100)) +
                 String.format("%02d", r.nextInt(100));
     }
-    
+
+    /**
+     * Создание нового потока вызова и отправка запроса на Станцию
+     */
     public void call() {
         state = CallState.WAITING;
         call = new Thread(() -> {
@@ -49,7 +52,10 @@ public class Customer {
         });
         callRequest.start();
     }
-    
+
+    /**
+     * Запрос на завершение вызова
+     */
     public void hang() {
         if (state == CallState.HANGED) return;
         if (state == CallState.WAITING)
@@ -60,7 +66,12 @@ public class Customer {
         state = CallState.HANGED;
         doUpdate();
     }
-    
+
+    /**
+     * Установка функции обработчика, которая будет вызвана
+     * при обновлении состояния звонка
+     * @param handler - функция
+     */
     public void setUpdateHandler(Runnable handler) {
         updateHandler = handler;
     }

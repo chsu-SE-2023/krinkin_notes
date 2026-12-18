@@ -5,10 +5,11 @@ import java.util.List;
 
 public class Carrier {
 
+    // Оператор = место в списке
     private final List<Customer> operators = new ArrayList<>();
     private Runnable updateHandler = null;
     private final ResizableSemaphore semaphore = new ResizableSemaphore(1);
-    
+
     public void setOperatorsCount(int count) {
         if (operators.size() < count) {
             for (int i = 0; i < count-operators.size(); i++) {
@@ -29,7 +30,11 @@ public class Carrier {
     public List<Customer> getStatus() {
         return operators;
     }
-    
+
+    /**
+     * Запрос на добавление в массив
+     * @param customer - абонент
+     */
     public void requestOperator(Customer customer) {
         try {
             semaphore.acquire();
@@ -41,7 +46,11 @@ public class Carrier {
             throw new RuntimeException(e);
         }
     }
-    
+
+    /**
+     * Завершить звонок для абонента
+     * @param customer - абонент
+     */
     public void hangCall(Customer customer) {
         var index = operators.indexOf(customer);
         operators.set(index, null);
@@ -49,7 +58,12 @@ public class Carrier {
         semaphore.release();
         doUpdate();
     }
-    
+
+    /**
+     * Установка функции обработчика, которая будет вызвана
+     * при обновлении массива
+     * @param handler - функция
+     */
     public void setUpdateHandler(Runnable handler) {
         updateHandler = handler;
     }

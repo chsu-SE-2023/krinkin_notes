@@ -9,6 +9,9 @@ public class DateSpinner extends JPanel {
     private final JSpinner month_spinner = new JSpinner(new SpinnerNumberModel(6, 1, 12, 1));
     private final JSpinner year_spinner = new JSpinner(new SpinnerNumberModel(2021, 1900, 2100, 1));
 
+    /**
+     * Компонент задания даты
+     */
     public DateSpinner() {
         super();
         this.add(day_spinner);

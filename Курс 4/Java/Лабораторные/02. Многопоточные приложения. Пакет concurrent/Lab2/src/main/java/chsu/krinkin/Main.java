@@ -13,6 +13,7 @@ public class Main {
     public static Carrier carrier = new Carrier();
     private static JTable table = null;
 
+    // Окно Станции
     public static void main(String[] args) {
         JFrame window = new JFrame("Lab2");
         window.setLayout(null);

@@ -2,15 +2,15 @@ package chsu.krinkin.types;
 
 import java.util.concurrent.Semaphore;
 
+/**
+ * Семафор, размер которого можно изменить, сохранив
+ * текущее состояние
+ */
 public class ResizableSemaphore extends Semaphore {
     private int maxPermits;
 
     public ResizableSemaphore(int initialPermits) {
-        this(initialPermits, false);
-    }
-
-    public ResizableSemaphore(int initialPermits, boolean fair) {
-        super(initialPermits, fair);
+        super(initialPermits, false);
         this.maxPermits = initialPermits;
     }
 

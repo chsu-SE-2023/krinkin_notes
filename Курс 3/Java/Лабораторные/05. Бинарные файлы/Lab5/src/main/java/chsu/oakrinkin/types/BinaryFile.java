@@ -15,18 +15,27 @@ public class BinaryFile {
         this.path = path;
     }
 
-    public void generateFile(int size) {
+    /**
+     * Генерирует случайный двоичный файл
+     * @param size - количество чисел
+     * @param min - минимальное число
+     * @param max - максимальное число
+     */
+    public void generateFile(int size, int min, int max) throws IOException {
         try (DataOutputStream out = new DataOutputStream(Files.newOutputStream(this.path, CREATE, WRITE, TRUNCATE_EXISTING))) {
             Random random = new Random();
             for (int i = 0; i < random.nextInt(size); i++) {
-                int number = random.nextInt(10000);
+                int number = random.nextInt(min, max);
                 out.writeInt(number);
             }
-        } catch (IOException e) {
-            throw new RuntimeException(e);
         }
     }
 
+    /**
+     * Возвращает бинарный поток для чтения
+     * @return бинарный поток для чтения
+     * @throws IOException - открыть не удалось
+     */
     public DataInputStream getFileStream() throws IOException {
         return new DataInputStream(
                 new BufferedInputStream(Files.newInputStream(this.path))

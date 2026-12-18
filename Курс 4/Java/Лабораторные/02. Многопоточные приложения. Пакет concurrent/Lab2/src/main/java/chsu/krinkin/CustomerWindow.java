@@ -15,6 +15,7 @@ public class CustomerWindow extends JFrame {
     private final Button call;
     private final Button hangout;
 
+    // Окно звонящего
     public CustomerWindow() throws HeadlessException {
         super();
         this.setTitle("Абонент");
