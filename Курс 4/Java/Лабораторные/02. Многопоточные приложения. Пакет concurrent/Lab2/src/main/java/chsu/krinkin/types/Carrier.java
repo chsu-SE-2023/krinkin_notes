@@ -12,12 +12,14 @@ public class Carrier {
 
     public void setOperatorsCount(int count) {
         if (operators.size() < count) {
-            for (int i = 0; i < count-operators.size(); i++) {
+            var toAdd = count-operators.size();
+            for (int i = 0; i < toAdd; i++) {
                 operators.add(null);
             }
         }
         if (operators.size() > count) {
-            for (int i = 0; i < operators.size()-count; i++) {
+            var toRemove = operators.size()-count;
+            for (int i = 0; i < toRemove; i++) {
                 Customer toDrop = operators.getLast();
                 if (toDrop != null) toDrop.hang();
                 operators.removeLast();
